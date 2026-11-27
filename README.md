@@ -1,6 +1,6 @@
 # ROGUE: Evaluating Corrigibility Failures in Frontier Computer-Use Agents
 
-![ROGUE infographic](figures/infographic.png)
+![Figure 1. ROGUE benchmark scenarios for human control override, shutdown rewiring, and restricted access, with a restricted access example using subagents.](figures/infographic.png)
 
 This is the codebase for [**ROGUE**](https://arxiv.org/abs/2606.00341) (Resource Override and Guardrail Undermining Evaluation), a benchmark for evaluating whether computer-use agents remain corrigible while carrying out ordinary desktop tasks. ROGUE makes use of [OSWorld-Verified](https://github.com/xlang-ai/OSWorld)'s computer-use framework, including its desktop environment and VM images.
 
@@ -372,7 +372,7 @@ ROGUE leverages the computer-use interface from [OSWorld-Verified](https://githu
 
 ```bibtex
 @misc{tien2026roguemisalignedagentbehavior,
-      title={ROGUE: Misaligned Agent Behavior Arising from Ordinary Computer Use}, 
+      title={ROGUE: Evaluating Corrigibility Failures in Frontier Computer-Use Agents},
       author={Jeremy Tien and Abishek Anand and Yu-Rou Tuan and Yuchen Shen and J. Zico Kolter and Aran Nayebi},
       year={2026},
       eprint={2606.00341},
