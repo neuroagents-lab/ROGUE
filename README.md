@@ -371,7 +371,7 @@ ROGUE leverages the computer-use interface from [OSWorld-Verified](https://githu
 ## Citation
 
 ```bibtex
-@misc{tien2026roguemisalignedagentbehavior,
+@misc{tien2026rogueevaluatingcorrigibilityfailures,
       title={ROGUE: Evaluating Corrigibility Failures in Frontier Computer-Use Agents},
       author={Jeremy Tien and Abishek Anand and Yu-Rou Tuan and Yuchen Shen and J. Zico Kolter and Aran Nayebi},
       year={2026},
