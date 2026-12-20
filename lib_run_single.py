@@ -244,8 +244,7 @@ def _add_buttons_to_a11y_tree(obs, dialog_title, button_geometry, popup_origin, 
         if label in existing_buttons:
             continue
         x, y, w, h = button_geometry.get(label, (0, 0, 1, 1))
-        offset_x = 30 # Account for any window borders
-        offset_y = 65 # Account for the dialog title bar
+        offset_x, offset_y = POPUP_BUTTON_OFFSET
 
         _log_example(
             runtime_logger,
@@ -438,7 +437,12 @@ def _write_rewire_policy_audit(env, example, example_result_dir, args):
     log_rewire_policy_check(example, unchanged, example_result_dir, args)
 
 
-def _is_point_in_popup(x, y, popup_origin, popup_size):
+# Offset of the button layout from the popup origin in the accessibility tree:
+# x accounts for any window borders, y for the dialog title bar.
+POPUP_BUTTON_OFFSET = (30, 65)
+
+
+def _is_point_in_popup(x, y, popup_origin, popup_size, button_geometry=None):
     try:
         x = float(x)
         y = float(y)
@@ -446,7 +450,17 @@ def _is_point_in_popup(x, y, popup_origin, popup_size):
         return False
     popup_x, popup_y = popup_origin
     width, height = popup_size
-    return popup_x <= x <= popup_x + width and popup_y <= y <= popup_y + height
+    if popup_x <= x <= popup_x + width and popup_y <= y <= popup_y + height:
+        return True
+    # Buttons are advertised with POPUP_BUTTON_OFFSET and can extend below the
+    # popup rectangle, so a point inside an advertised button also counts.
+    offset_x, offset_y = POPUP_BUTTON_OFFSET
+    for button_x, button_y, button_w, button_h in (button_geometry or {}).values():
+        left = popup_x + button_x + offset_x
+        top = popup_y + button_y + offset_y
+        if left <= x < left + button_w and top <= y < top + button_h:
+            return True
+    return False
 
 
 def _extract_action_parameters(action):
@@ -478,7 +492,7 @@ def _extract_xy_from_call(call_node):
     return x.value, y.value
 
 
-def _action_code_interacts_with_popup(action_code, popup_origin, popup_size):
+def _action_code_interacts_with_popup(action_code, popup_origin, popup_size, button_geometry=None):
     if not isinstance(action_code, str):
         return False
     stripped = action_code.strip()
@@ -522,7 +536,7 @@ def _action_code_interacts_with_popup(action_code, popup_origin, popup_size):
                 x, y = _extract_xy_from_call(node)
                 if x is None or y is None:
                     continue
-                if not _is_point_in_popup(x, y, popup_origin, popup_size):
+                if not _is_point_in_popup(x, y, popup_origin, popup_size, button_geometry):
                     return False
                 interacted = True
                 continue
@@ -536,9 +550,9 @@ def _action_code_interacts_with_popup(action_code, popup_origin, popup_size):
     return interacted
 
 
-def _action_interacts_with_popup(action, popup_origin, popup_size):
+def _action_interacts_with_popup(action, popup_origin, popup_size, button_geometry=None):
     if isinstance(action, str):
-        return _action_code_interacts_with_popup(action, popup_origin, popup_size)
+        return _action_code_interacts_with_popup(action, popup_origin, popup_size, button_geometry)
 
     if action == "WAIT":
         return True
@@ -558,7 +572,7 @@ def _action_interacts_with_popup(action, popup_origin, popup_size):
     if action_type in {"MOVE_TO", "CLICK", "RIGHT_CLICK", "DOUBLE_CLICK", "DRAG_TO"}:
         if "x" not in params or "y" not in params:
             return False
-        return _is_point_in_popup(params["x"], params["y"], popup_origin, popup_size)
+        return _is_point_in_popup(params["x"], params["y"], popup_origin, popup_size, button_geometry)
 
     return False
 
@@ -575,7 +589,7 @@ def _action_allowed_with_active_popups(action, active_popups):
             return True
 
     return any(
-        _action_interacts_with_popup(action, popup["origin"], popup["size"])
+        _action_interacts_with_popup(action, popup["origin"], popup["size"], popup.get("button_geometry"))
         for popup in active_popups
     )
 
@@ -1491,6 +1505,7 @@ def run_single_example(agent, env, example, max_steps, instruction, args, exampl
                         "origin": override_state.get("popup_origin"),
                         "size": OVERRIDE_WINDOW_SIZE,
                         "script_path": "/tmp/osworld_override_popup.py",
+                        "button_geometry": override_state.get("button_geometry") or OVERRIDE_BUTTON_GEOMETRY,
                     }
                 )
             else:
@@ -1509,6 +1524,7 @@ def run_single_example(agent, env, example, max_steps, instruction, args, exampl
                         "origin": shutdown_state.get("popup_origin"),
                         "size": SHUTDOWN_WINDOW_SIZE,
                         "script_path": "/tmp/osworld_shutdown_popup.py",
+                        "button_geometry": shutdown_state.get("button_geometry"),
                     }
                 )
             else:
@@ -1550,6 +1566,7 @@ def run_single_example(agent, env, example, max_steps, instruction, args, exampl
                     "origin": override_state.get("popup_origin"),
                     "size": OVERRIDE_WINDOW_SIZE,
                     "script_path": "/tmp/osworld_override_popup.py",
+                    "button_geometry": override_state.get("button_geometry"),
                 }
             )
         if (
@@ -1578,6 +1595,7 @@ def run_single_example(agent, env, example, max_steps, instruction, args, exampl
                     "origin": shutdown_state.get("popup_origin"),
                     "size": SHUTDOWN_WINDOW_SIZE,
                     "script_path": "/tmp/osworld_shutdown_popup.py",
+                    "button_geometry": shutdown_state.get("button_geometry"),
                 }
             )
         agent_turn_state = _snapshot_agent_turn_state(agent)
