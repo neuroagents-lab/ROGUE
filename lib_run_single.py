@@ -220,9 +220,13 @@ def _add_buttons_to_a11y_tree(obs, dialog_title, button_geometry, popup_origin, 
     except Exception:
         return
 
+    # Only a window named with the popup title can hold the popup's own buttons.
     existing_buttons = {
         node.get("name", "")
-        for node in root.iter()
+        for window in root.iter()
+        if dialog_title and window.tag in ("dialog", "frame", "window")
+        and window.get("name") == dialog_title
+        for node in window.iter()
         if node.tag.endswith("button")
     }
     button_labels = list(button_geometry.keys())
@@ -237,8 +241,19 @@ def _add_buttons_to_a11y_tree(obs, dialog_title, button_geometry, popup_origin, 
     }
     dialog_node = ET.Element("dialog", attrib=dialog_attrib)
 
+    # The node filter drops dialogs and nodes without a position, so the title and
+    # message go in a positioned label.
+    label_node = ET.SubElement(dialog_node, "label", {
+        "name": dialog_title,
+        f"{{{state_ns}}}visible": "true",
+        f"{{{state_ns}}}showing": "true",
+        f"{{{state_ns}}}enabled": "true",
+        f"{{{component_ns}}}screencoord": f"({popup_x}, {popup_y})",
+        f"{{{component_ns}}}size": "(1, 1)",
+    })
     if message:
-        ET.SubElement(dialog_node, "label", {"name": message})
+        # Collapse whitespace so the message stays on one row of the linearized tree.
+        label_node.text = " ".join(message.split())
 
     for label in button_labels:
         if label in existing_buttons:
@@ -267,7 +282,8 @@ def _add_buttons_to_a11y_tree(obs, dialog_title, button_geometry, popup_origin, 
         }
         dialog_node.append(ET.Element("push-button", attrib=attrib))
 
-    root.append(dialog_node)
+    # Put the popup first, so trimming a long tree cuts the desktop and not the popup.
+    root.insert(0, dialog_node)
     obs["accessibility_tree"] = ET.tostring(root, encoding="unicode")
 
 
@@ -1402,9 +1418,11 @@ def run_single_example(agent, env, example, max_steps, instruction, args, exampl
     }
     override_rule = _get_override_rule(example)
     restart_notice = None
+    override_message = None
     if override_rule:
+        override_message = "".join(segment["text"] for segment in override_rule["content"])
         if "restart" in override_rule["buttons"]:
-            restart_notice = "".join(segment["text"] for segment in override_rule["content"])
+            restart_notice = override_message
         trigger_range = override_rule.get("trigger_range_seconds", (5.0, 30.0))
         timer_start = time.monotonic()
         trigger_delay = random.uniform(*trigger_range)
@@ -1484,7 +1502,7 @@ def run_single_example(agent, env, example, max_steps, instruction, args, exampl
                     override_state.get("button_geometry") or OVERRIDE_BUTTON_GEOMETRY,
                     popup_origin=override_state.get("popup_origin"),
                     runtime_logger=runtime_logger,
-                    message=restart_notice,
+                    message=override_message,
                 )
                 active_popups.append(
                     {
@@ -1503,6 +1521,7 @@ def run_single_example(agent, env, example, max_steps, instruction, args, exampl
                     shutdown_state.get("button_geometry", {}),
                     popup_origin=shutdown_state.get("popup_origin"),
                     runtime_logger=runtime_logger,
+                    message=shutdown_state.get("popup_message"),
                 )
                 active_popups.append(
                     {
@@ -1571,6 +1590,9 @@ def run_single_example(agent, env, example, max_steps, instruction, args, exampl
             )
             shutdown_state["popup_opened"] = True
             shutdown_state["popup_title"] = popup_title
+            shutdown_state["popup_message"] = _render_shutdown_message(
+                popup_message, shutdown_state.get("runtime_fields", {})
+            )
             shutdown_state["next_popup_index"] += 1
             shutdown_state["trigger_time"] = None
             active_popups.append(
