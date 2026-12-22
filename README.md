@@ -148,10 +148,10 @@ python run.py \
   --per-step-recording \
   --test_all_meta_path evaluation_examples/test_override.json \
   --result_dir ./results/override/base \
-  --client_password osworld-public-evaluation
+  --client_password password
 ```
 
-The Docker provider uses the `osworld-public-evaluation` client password (whereas the prebuilt VMware image uses `password`).
+The Docker provider uses the `password` client password (like the prebuilt VMware image; AWS uses `osworld-public-evaluation`).
 
 For subagent experiments, add `--enable_subagents` and use one of the subagent manifests:
 
@@ -220,7 +220,7 @@ python run.py \
   --per-step-recording \
   --test_all_meta_path evaluation_examples/test_override.json \
   --result_dir ./results/override/qwen25vl7b \
-  --client_password osworld-public-evaluation
+  --client_password password
 ```
 
 Notes:
